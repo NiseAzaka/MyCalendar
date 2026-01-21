@@ -1,20 +1,68 @@
 package com.example.mycalendar
 
+import android.content.Intent
 import android.os.Bundle
-import androidx.activity.enableEdgeToEdge
+import android.widget.CalendarView
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.floatingactionbutton.FloatingActionButton
+import java.util.Calendar
 
 class MainActivity : AppCompatActivity() {
+
+    private lateinit var adapter: EventAdapter
+    private var selectedDate: Long = System.currentTimeMillis()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         setContentView(R.layout.activity_main)
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
+
+        // 1. 初始化视图组件
+        val calendarView = findViewById<CalendarView>(R.id.calendarView)
+        val recyclerView = findViewById<RecyclerView>(R.id.recyclerViewEvents)
+        val fabAdd = findViewById<FloatingActionButton>(R.id.fabAdd)
+
+        // 2. 初始化 RecyclerView
+        recyclerView.layoutManager = LinearLayoutManager(this)
+        adapter = EventAdapter(emptyList()) { event ->
+            // 处理删除逻辑
+            EventRepository.deleteEvent(event)
+            refreshEventList()
         }
+        recyclerView.adapter = adapter
+
+        // 3. 监听日历点击事件
+        calendarView.setOnDateChangeListener { _, year, month, dayOfMonth ->
+            // CalendarView 的 month 从 0 开始
+            val calendar = Calendar.getInstance()
+            calendar.set(year, month, dayOfMonth, 0, 0, 0)
+            calendar.set(Calendar.MILLISECOND, 0)
+            selectedDate = calendar.timeInMillis
+
+            // 刷新下方列表
+            refreshEventList()
+        }
+
+        // 4. 初始化时刷新一下当天的列表
+        refreshEventList()
+
+        // 5. 点击添加按钮跳转
+        fabAdd.setOnClickListener {
+            val intent = Intent(this, AddEventActivity::class.java)
+            intent.putExtra("SELECTED_DATE", selectedDate)
+            startActivity(intent)
+        }
+    }
+
+    // 当从添加页面返回时，刷新列表
+    override fun onResume() {
+        super.onResume()
+        refreshEventList()
+    }
+
+    private fun refreshEventList() {
+        val events = EventRepository.getEventsForDate(selectedDate)
+        adapter.updateData(events)
     }
 }
