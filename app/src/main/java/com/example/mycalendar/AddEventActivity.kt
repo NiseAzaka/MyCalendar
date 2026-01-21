@@ -4,7 +4,9 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TimePicker
@@ -22,13 +24,17 @@ class AddEventActivity : AppCompatActivity() {
         val selectedDate = intent.getLongExtra("SELECTED_DATE", System.currentTimeMillis())
 
         val etSummary = findViewById<EditText>(R.id.etSummary)
+        val etDescription = findViewById<EditText>(R.id.etDescription)
         val timePicker = findViewById<TimePicker>(R.id.timePicker)
         val btnSave = findViewById<Button>(R.id.btnSave)
 
         timePicker.setIs24HourView(true)
 
+        checkAlarmPermission() // Android 12+
+
         btnSave.setOnClickListener {
             val summary = etSummary.text.toString()
+            val description = etDescription.text.toString()
             if (summary.isBlank()) {
                 Toast.makeText(this, "请输入标题", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
@@ -46,6 +52,7 @@ class AddEventActivity : AppCompatActivity() {
             // 1. 创建并保存事件
             val newEvent = CalendarEvent(
                 summary = summary,
+                description = description,
                 dtStart = eventTime
             )
             EventRepository.addEvent(newEvent)
@@ -58,6 +65,17 @@ class AddEventActivity : AppCompatActivity() {
         }
     }
 
+    private fun checkAlarmPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            if (!alarmManager.canScheduleExactAlarms()) {
+                Toast.makeText(this, "请授予应用设置闹钟的权限", Toast.LENGTH_LONG).show()
+                // 跳转到系统设置页让用户授权
+                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                startActivity(intent)
+            }
+        }
+    }
     // 设置系统闹钟提醒
     private fun setAlarm(event: CalendarEvent) {
         val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -72,12 +90,16 @@ class AddEventActivity : AppCompatActivity() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        // 精确设置闹钟
-        try {
+        // 再次检查权限防止崩溃
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (alarmManager.canScheduleExactAlarms()) {
+                alarmManager.setExact(AlarmManager.RTC_WAKEUP, event.dtStart, pendingIntent)
+            } else {
+                Toast.makeText(this, "无闹钟权限，提醒设置失败", Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            // Android 12 以下直接设置
             alarmManager.setExact(AlarmManager.RTC_WAKEUP, event.dtStart, pendingIntent)
-        } catch (e: SecurityException) {
-            // Android 12+ 需要申请精确闹钟权限，此处略过权限检查逻辑简化代码
-            Toast.makeText(this, "需要设置闹钟权限", Toast.LENGTH_SHORT).show()
         }
     }
 }

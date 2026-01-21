@@ -19,7 +19,7 @@ object EventRepository {
     fun getEventsForDate(selectedDateStart: Long): List<CalendarEvent> {
         val selectedDateEnd = selectedDateStart + 24 * 60 * 60 * 1000 // 一天后
         return events.filter {
-            it.dtStart >= selectedDateStart && it.dtStart < selectedDateEnd
+            it.dtStart in selectedDateStart..<selectedDateEnd
         }
     }
 

@@ -47,7 +47,7 @@ class MainActivity : AppCompatActivity() {
         // 4. 初始化时刷新一下当天的列表
         refreshEventList()
 
-        // 5. 点击添加按钮跳转
+        // 5. 点击add按钮跳转
         fabAdd.setOnClickListener {
             val intent = Intent(this, AddEventActivity::class.java)
             intent.putExtra("SELECTED_DATE", selectedDate)

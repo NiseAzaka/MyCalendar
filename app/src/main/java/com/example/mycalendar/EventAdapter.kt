@@ -1,5 +1,6 @@
 package com.example.mycalendar
 
+import android.annotation.SuppressLint
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -33,6 +34,13 @@ class EventAdapter(
         // 格式化时间
         val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
         holder.tvTime.text = "${timeFormat.format(Date(event.dtStart))} - ${event.description}"
+        // 优化显示逻辑：如果有描述，显示 "时间 - 描述"；如果没有，只显示 "时间"
+        if (event.description.isNotEmpty()) {
+            holder.tvTime.text = "${timeFormat.format(Date(event.dtStart))} - ${event.description}"
+        } else {
+            holder.tvTime.text = timeFormat.format(Date(event.dtStart))
+        }
+
         holder.tvSummary.text = event.summary
 
         // 长按删除 (简单实现)
@@ -45,6 +53,7 @@ class EventAdapter(
     override fun getItemCount() = events.size
 
     // 更新数据的方法
+    @SuppressLint("NotifyDataSetChanged")
     fun updateData(newEvents: List<CalendarEvent>) {
         events = newEvents
         notifyDataSetChanged() // 通知列表刷新
