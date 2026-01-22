@@ -27,7 +27,10 @@ object EventRepository {
         // 如果 Dao 还没初始化（例如还没运行到 onCreate），返回空列表防止崩溃
         return eventDao?.getEventsForDate(selectedDateStart, selectedDateEnd) ?: emptyList()
     }
-
+    // 查询范围内的所有日程（用于月视图标记）
+    fun getEventDatesInRange(start: Long, end: Long): List<Long> {
+        return eventDao?.getEventTimestamps(start, end) ?: emptyList()
+    }
     // 获取单个事件
     // fun getEventById(id: String): CalendarEvent? { ... }
 }

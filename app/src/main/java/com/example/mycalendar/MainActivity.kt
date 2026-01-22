@@ -2,79 +2,143 @@ package com.example.mycalendar
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.CalendarView
+import android.widget.Button
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.floatingactionbutton.FloatingActionButton
-import java.util.Calendar
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var adapter: EventAdapter
+    private lateinit var eventAdapter: EventAdapter // 下方的日程列表适配器
+    private lateinit var calendarAdapter: CalendarAdapter // 【新增】上方的日历网格适配器
 
-    private var selectedDate: Long = 0L
+    // 当前展示的月份
+    private var currentMonth: YearMonth = YearMonth.now()
+    // 当前选中的日期
+    private var selectedDate: LocalDate = LocalDate.now()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // 初始化数据库仓库
+        // 1. 初始化数据库
         EventRepository.initialize(this)
-        // 获取当天 00:00:00 的时间戳
-        val calendar = Calendar.getInstance()
-        calendar.set(Calendar.HOUR_OF_DAY, 0)
-        calendar.set(Calendar.MINUTE, 0)
-        calendar.set(Calendar.SECOND, 0)
-        calendar.set(Calendar.MILLISECOND, 0)
-        selectedDate = calendar.timeInMillis
-
         setContentView(R.layout.activity_main)
 
-        // 1. 初始化视图组件
-        val calendarView = findViewById<CalendarView>(R.id.calendarView)
-        val recyclerView = findViewById<RecyclerView>(R.id.recyclerViewEvents)
+        // 2. 初始化视图控件
+        val tvMonthTitle = findViewById<TextView>(R.id.tvMonthTitle)
+        val btnPrev = findViewById<Button>(R.id.btnPrevMonth)
+        val btnNext = findViewById<Button>(R.id.btnNextMonth)
+        val recyclerCalendar = findViewById<RecyclerView>(R.id.recyclerCalendar)
+        val recyclerEvents = findViewById<RecyclerView>(R.id.recyclerViewEvents)
         val fabAdd = findViewById<FloatingActionButton>(R.id.fabAdd)
 
-        // 2. 初始化 RecyclerView
-        recyclerView.layoutManager = LinearLayoutManager(this)
-        adapter = EventAdapter(emptyList()) { event ->
-            // 处理删除逻辑
+        // 3. 设置日历网格 (7列)
+        recyclerCalendar.layoutManager = GridLayoutManager(this, 7)
+        calendarAdapter = CalendarAdapter(emptyList(), emptySet(), selectedDate) { date ->
+            // 点击日历某一天的回调
+            selectedDate = date
+            refreshData() // 刷新界面
+        }
+        recyclerCalendar.adapter = calendarAdapter
+
+        // 4. 设置日程列表
+        recyclerEvents.layoutManager = LinearLayoutManager(this)
+        eventAdapter = EventAdapter(emptyList()) { event ->
             EventRepository.deleteEvent(event)
-            refreshEventList()
+            refreshData()
         }
-        recyclerView.adapter = adapter
+        recyclerEvents.adapter = eventAdapter
 
-        // 3. 监听日历点击事件
-        calendarView.setOnDateChangeListener { _, year, month, dayOfMonth ->
-            // CalendarView 的 month 从 0 开始
-            val calendar = Calendar.getInstance()
-            calendar.set(year, month, dayOfMonth, 0, 0, 0)
-            calendar.set(Calendar.MILLISECOND, 0)
-            selectedDate = calendar.timeInMillis
-
-            // 刷新下方列表
-            refreshEventList()
+        // 5. 按钮事件
+        btnPrev.setOnClickListener {
+            currentMonth = currentMonth.minusMonths(1)
+            refreshData()
         }
-
-        // 4. 初始化时刷新一下当天的列表
-        refreshEventList()
-
-        // 5. 点击add按钮跳转
+        btnNext.setOnClickListener {
+            currentMonth = currentMonth.plusMonths(1)
+            refreshData()
+        }
         fabAdd.setOnClickListener {
             val intent = Intent(this, AddEventActivity::class.java)
-            intent.putExtra("SELECTED_DATE", selectedDate)
+            // 将 LocalDate 转为毫秒传给添加页面
+            val zoneId = ZoneId.systemDefault()
+            val epochMillis = selectedDate.atStartOfDay(zoneId).toInstant().toEpochMilli()
+            intent.putExtra("SELECTED_DATE", epochMillis)
             startActivity(intent)
         }
+
+        // 6. 初始加载
+        refreshData()
     }
 
-    // 当从添加页面返回时，刷新列表
     override fun onResume() {
         super.onResume()
-        refreshEventList()
+        refreshData()
     }
 
-    private fun refreshEventList() {
-        val events = EventRepository.getEventsForDate(selectedDate)
-        adapter.updateData(events)
+    private fun refreshData() {
+        // --- A. 刷新顶部标题 ---
+        val tvMonthTitle = findViewById<TextView>(R.id.tvMonthTitle)
+        tvMonthTitle.text = "${currentMonth.year}年 ${currentMonth.monthValue}月"
+
+        // --- B. 计算日历网格数据 ---
+        val daysInMonth = generateDaysInMonth(currentMonth)
+
+        // --- C. 查询数据库：这个月哪些天有日程 ---
+        // 获取本月第一天 00:00 到 下个月第一天 00:00 的时间戳范围
+        val zoneId = ZoneId.systemDefault()
+        val startMonth = currentMonth.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val endMonth = currentMonth.plusMonths(1).atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+
+        val eventTimestamps = EventRepository.getEventDatesInRange(startMonth, endMonth)
+
+        // 将时间戳转回 LocalDate 集合，用于判断是否显示红点
+        val eventDates = eventTimestamps.map { timestamp ->
+            Instant.ofEpochMilli(timestamp).atZone(zoneId).toLocalDate()
+        }.toSet()
+
+        // --- D. 刷新日历适配器 ---
+        calendarAdapter.updateData(daysInMonth, eventDates, selectedDate)
+
+        // --- E. 刷新下方日程列表 (仅显示选中日期) ---
+        val startDay = selectedDate.atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val currentEvents = EventRepository.getEventsForDate(startDay)
+        eventAdapter.updateData(currentEvents)
+    }
+
+    // 生成当月的日期列表（包含前面的空格）
+    private fun generateDaysInMonth(month: YearMonth): List<LocalDate?> {
+        val days = mutableListOf<LocalDate?>()
+
+        // 获取本月第一天是星期几 (1=Monday, ..., 7=Sunday)
+        // 为了习惯，我们通常把 Sunday 当作第一列或者 Monday 当作第一列
+        // 这里假设 Sunday 是第一列。Java Time 的 DayOfWeek 1是周一。
+        // 转换逻辑：WeekFields.of(Locale.getDefault()).firstDayOfWeek 可以获取本地习惯
+        // 为了简单教程，我们要手动处理空格：
+        // 假设网格是：周日 周一 ... 周六
+        val firstDayOfMonth = month.atDay(1)
+        val dayOfWeek = firstDayOfMonth.dayOfWeek.value // 1(Mon) - 7(Sun)
+
+        // 如果我们想让周日排第一列：
+        // Sun(7)->0空格, Mon(1)->1空格, Tue(2)->2空格 ...
+        val emptyCells = if (dayOfWeek == 7) 0 else dayOfWeek
+
+        for (i in 0 until emptyCells) {
+            days.add(null)
+        }
+
+        val daysInMonth = month.lengthOfMonth()
+        for (i in 1..daysInMonth) {
+            days.add(month.atDay(i))
+        }
+
+        return days
     }
 }

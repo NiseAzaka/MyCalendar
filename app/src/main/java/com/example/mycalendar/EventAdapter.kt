@@ -31,17 +31,21 @@ class EventAdapter(
 
     override fun onBindViewHolder(holder: EventViewHolder, position: Int) {
         val event = events[position]
-        // 格式化时间
-        val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-        holder.tvTime.text = "${timeFormat.format(Date(event.dtStart))} - ${event.description}"
-        // 优化显示逻辑：如果有描述，显示 "时间 - 描述"；如果没有，只显示 "时间"
-        if (event.description.isNotEmpty()) {
-            holder.tvTime.text = "${timeFormat.format(Date(event.dtStart))} - ${event.description}"
-        } else {
-            holder.tvTime.text = timeFormat.format(Date(event.dtStart))
-        }
+        // 1. 格式化日期 (例如: 01月25日 10:30)
+        val dateFormat = SimpleDateFormat("MM月dd日 HH:mm", Locale.getDefault())
+        val timeString = dateFormat.format(Date(event.dtStart))
 
-        holder.tvSummary.text = event.summary
+        // 2. 第一行 (text1): 显示 "日期 标题"
+        // 之前变量名叫 tvTime，对应的是上方大字 (text1)
+        holder.tvTime.text = "$timeString  ${event.summary}"
+
+        // 3. 第二行 (text2): 显示 "描述"
+        // 之前变量名叫 tvSummary，对应的是下方小字 (text2)
+        if (event.description.isBlank()) {
+            holder.tvSummary.text = "无描述" // 或者直接 "" 让它留空
+        } else {
+            holder.tvSummary.text = event.description
+        }
 
         // 长按删除 (简单实现)
         holder.itemView.setOnLongClickListener {
