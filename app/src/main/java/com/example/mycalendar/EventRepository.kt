@@ -1,30 +1,33 @@
 package com.example.mycalendar
 
+import android.content.Context
 object EventRepository {
-    // 使用一个可变列表存储所有的事件
-    private val events = mutableListOf<CalendarEvent>()
+    // 持有数据库 DAO 的引用
+    private var eventDao: EventDao? = null
 
+    // 初始化方法：在 App 启动时调用一次
+    fun initialize(context: Context) {
+        val db = AppDatabase.getDatabase(context)
+        eventDao = db.eventDao()
+    }
     // 添加事件
     fun addEvent(event: CalendarEvent) {
-        events.add(event)
+        eventDao?.insertEvent(event)
     }
 
     // 删除事件
     fun deleteEvent(event: CalendarEvent) {
-        events.remove(event)
+        eventDao?.deleteEvent(event)
     }
 
     // 根据日期查询事件 (简单筛选)
     // 这里我们需要判断事件的时间戳是否属于选中的那一天
     fun getEventsForDate(selectedDateStart: Long): List<CalendarEvent> {
         val selectedDateEnd = selectedDateStart + 24 * 60 * 60 * 1000 // 一天后
-        return events.filter {
-            it.dtStart in selectedDateStart..<selectedDateEnd
-        }
+        // 如果 Dao 还没初始化（例如还没运行到 onCreate），返回空列表防止崩溃
+        return eventDao?.getEventsForDate(selectedDateStart, selectedDateEnd) ?: emptyList()
     }
 
     // 获取单个事件
-    fun getEventById(id: String): CalendarEvent? {
-        return events.find { it.id == id }
-    }
+    // fun getEventById(id: String): CalendarEvent? { ... }
 }

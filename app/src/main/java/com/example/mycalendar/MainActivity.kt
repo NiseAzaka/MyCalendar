@@ -12,10 +12,22 @@ import java.util.Calendar
 class MainActivity : AppCompatActivity() {
 
     private lateinit var adapter: EventAdapter
-    private var selectedDate: Long = System.currentTimeMillis()
+
+    private var selectedDate: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // 初始化数据库仓库
+        EventRepository.initialize(this)
+        // 获取当天 00:00:00 的时间戳
+        val calendar = Calendar.getInstance()
+        calendar.set(Calendar.HOUR_OF_DAY, 0)
+        calendar.set(Calendar.MINUTE, 0)
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
+        selectedDate = calendar.timeInMillis
+
         setContentView(R.layout.activity_main)
 
         // 1. 初始化视图组件
