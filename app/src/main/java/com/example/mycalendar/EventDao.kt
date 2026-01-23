@@ -10,21 +10,21 @@ import androidx.room.Update
 interface EventDao {
     // 插入数据
     @Insert
-    fun insertEvent(event: CalendarEvent)
+    suspend fun insertEvent(event: CalendarEvent)
 
     // 删除数据
     @Delete
-    fun deleteEvent(event: CalendarEvent)
+    suspend fun deleteEvent(event: CalendarEvent)
     // 更新数据
     @Update
-    fun updateEvent(event: CalendarEvent)
+    suspend fun updateEvent(event: CalendarEvent)
     // 查询某一天的数据
     // SQL 逻辑: 查找开始时间 >= 选中日0点 AND 开始时间 < 次日0点
     @Query("SELECT * FROM events WHERE dtStart >= :start AND dtStart < :end")
-    fun getEventsForDate(start: Long, end: Long): List<CalendarEvent>
+    suspend fun getEventsForDate(start: Long, end: Long): List<CalendarEvent>
 
     // 查询范围内的所有日程（用于月视图标记）
     // 其实和 getEventsForDate 逻辑一样，只是传入的时间范围是整月
     @Query("SELECT dtStart FROM events WHERE dtStart >= :start AND dtStart < :end")
-    fun getEventTimestamps(start: Long, end: Long): List<Long>
+    suspend fun getEventTimestamps(start: Long, end: Long): List<Long>
 }

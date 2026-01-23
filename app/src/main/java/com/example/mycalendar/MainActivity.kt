@@ -8,6 +8,9 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+
+import androidx.lifecycle.lifecycleScope
+
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import java.time.Instant
 import java.time.LocalDate
@@ -15,6 +18,7 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+import kotlinx.coroutines.launch
 class MainActivity : AppCompatActivity() {
 
     private lateinit var eventAdapter: EventAdapter // 下方的日程列表适配器
@@ -51,7 +55,7 @@ class MainActivity : AppCompatActivity() {
         // 4. 设置日程列表
         recyclerEvents.layoutManager = LinearLayoutManager(this)
         eventAdapter = EventAdapter(emptyList()) { event ->
-            // 【修改】这里是点击回调 (onItemClick)
+            // 这里是点击回调 (onItemClick)
             val intent = Intent(this, AddEventActivity::class.java)
 
             // 传递现有数据
@@ -94,33 +98,36 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshData() {
-        // --- A. 刷新顶部标题 ---
-        val tvMonthTitle = findViewById<TextView>(R.id.tvMonthTitle)
-        tvMonthTitle.text = "${currentMonth.year}年 ${currentMonth.monthValue}月"
+        // 启动一个协程，绑定到 Activity 的生命周期
+        lifecycleScope.launch {
+            // A. 刷新标题 (UI操作，无需协程，但放在这里也没事)
+            val tvMonthTitle = findViewById<TextView>(R.id.tvMonthTitle)
+            tvMonthTitle.text = "${currentMonth.year}年 ${currentMonth.monthValue}月"
 
-        // --- B. 计算日历网格数据 ---
-        val daysInMonth = generateDaysInMonth(currentMonth)
+            val daysInMonth = generateDaysInMonth(currentMonth)
 
-        // --- C. 查询数据库：这个月哪些天有日程 ---
-        // 获取本月第一天 00:00 到 下个月第一天 00:00 的时间戳范围
-        val zoneId = ZoneId.systemDefault()
-        val startMonth = currentMonth.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
-        val endMonth = currentMonth.plusMonths(1).atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+            // B. 查询数据库 (IO 操作，会挂起，不卡界面)
+            val zoneId = ZoneId.systemDefault()
+            val startMonth = currentMonth.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+            val endMonth = currentMonth.plusMonths(1).atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
 
-        val eventTimestamps = EventRepository.getEventDatesInRange(startMonth, endMonth)
+            // [suspend 调用]
+            val eventTimestamps = EventRepository.getEventDatesInRange(startMonth, endMonth)
 
-        // 将时间戳转回 LocalDate 集合，用于判断是否显示红点
-        val eventDates = eventTimestamps.map { timestamp ->
-            Instant.ofEpochMilli(timestamp).atZone(zoneId).toLocalDate()
-        }.toSet()
+            val eventDates = eventTimestamps.map { timestamp ->
+                Instant.ofEpochMilli(timestamp).atZone(zoneId).toLocalDate()
+            }.toSet()
 
-        // --- D. 刷新日历适配器 ---
-        calendarAdapter.updateData(daysInMonth, eventDates, selectedDate)
+            calendarAdapter.updateData(daysInMonth, eventDates, selectedDate)
 
-        // --- E. 刷新下方日程列表 (仅显示选中日期) ---
-        val startDay = selectedDate.atStartOfDay(zoneId).toInstant().toEpochMilli()
-        val currentEvents = EventRepository.getEventsForDate(startDay)
-        eventAdapter.updateData(currentEvents)
+            // C. 查询当日日程
+            val startDay = selectedDate.atStartOfDay(zoneId).toInstant().toEpochMilli()
+
+            // [suspend 调用]
+            val currentEvents = EventRepository.getEventsForDate(startDay)
+
+            eventAdapter.updateData(currentEvents)
+        }
     }
 
     // 生成当月的日期列表（包含前面的空格）

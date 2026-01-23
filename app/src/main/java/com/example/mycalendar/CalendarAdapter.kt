@@ -19,6 +19,7 @@ class CalendarAdapter(
 
     class DayViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val tvDay: TextView = view.findViewById(R.id.tvDay)
+        val tvLunar: TextView = view.findViewById(R.id.tvLunar)
         val viewDot: View = view.findViewById(R.id.viewDot)
         val container: View = view
     }
@@ -35,6 +36,7 @@ class CalendarAdapter(
         if (date == null) {
             // 如果是空格（比如这个月第一天是周三，那么周日、周一、周二是空的）
             holder.tvDay.text = ""
+            holder.tvLunar.text = ""
             holder.viewDot.visibility = View.INVISIBLE
             holder.container.setBackgroundColor(Color.TRANSPARENT)
             holder.container.setOnClickListener(null)
@@ -45,9 +47,13 @@ class CalendarAdapter(
             //  状态重置与高亮逻辑
             // =========================================================
 
-            // A. 【重要】先重置所有样式为默认状态（防止 RecyclerView 复用导致样式错乱）
+            // A. 先重置所有样式为默认状态（防止 RecyclerView 复用导致样式错乱）
+            // 设置农历文本
+            holder.tvLunar.text = LunarUtils.getLunarText(date)
+
             holder.tvDay.setTextColor(Color.BLACK)       // 默认文字黑色
             holder.tvDay.typeface = Typeface.DEFAULT     // 默认字体正常
+            holder.tvLunar.setTextColor(Color.parseColor("#888888"))
             holder.container.setBackgroundColor(Color.TRANSPARENT) // 默认背景透明
 
             // B. 判断是否是“今天” -> 高亮文字 (例如：蓝色加粗)
@@ -62,7 +68,7 @@ class CalendarAdapter(
                 holder.container.setBackgroundColor(Color.LTGRAY)
             }
 
-            // D. 判断是否有“日程” -> 显示小红点
+            // D. 判断是否有“日程” -> 显示小点
             if (eventDates.contains(date)) {
                 holder.viewDot.visibility = View.VISIBLE
             } else {

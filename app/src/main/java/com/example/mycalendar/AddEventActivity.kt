@@ -14,6 +14,8 @@ import android.widget.EditText
 import android.widget.TimePicker
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -111,14 +113,18 @@ class AddEventActivity : AppCompatActivity() {
                 dtStart = currentCalendar.timeInMillis // 使用合并后的新时间
             )
 
-            if (eventId != null) {
-                EventRepository.updateEvent(event)
-            } else {
-                EventRepository.addEvent(event)
-            }
+            // [开启协程进行保存]
+            lifecycleScope.launch {
+                if (eventId != null) {
+                    EventRepository.updateEvent(event) // 挂起执行
+                } else {
+                    EventRepository.addEvent(event)    // 挂起执行
+                }
 
-            setAlarm(event)
-            finish()
+                // 数据库写完了，再进行下一步
+                setAlarm(event)
+                finish() // 关闭页面
+            }
         }
 
         // 5. 删除逻辑 
@@ -131,11 +137,13 @@ class AddEventActivity : AppCompatActivity() {
                 )
                 // 取消闹钟
                 cancelAlarm(eventToDelete)
-                // 从数据库中删除记录
-                EventRepository.deleteEvent(eventToDelete)
+                // 删除数据库记录
+                lifecycleScope.launch {
+                    EventRepository.deleteEvent(eventToDelete) // 挂起执行
 
-                Toast.makeText(this, "日程已删除", Toast.LENGTH_SHORT).show()
-                finish()
+                    Toast.makeText(this@AddEventActivity, "日程已删除", Toast.LENGTH_SHORT).show()
+                    finish()
+                }
             }
         }
     }

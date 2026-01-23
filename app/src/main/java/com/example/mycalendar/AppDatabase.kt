@@ -22,8 +22,6 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "calendar_database" // 数据库文件名
                 )
-
-                    .allowMainThreadQueries() // 暂时允许在主线程读写数据库，防止崩溃
                     .build()
                 INSTANCE = instance
                 instance
