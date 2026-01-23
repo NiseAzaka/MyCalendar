@@ -51,8 +51,18 @@ class MainActivity : AppCompatActivity() {
         // 4. 设置日程列表
         recyclerEvents.layoutManager = LinearLayoutManager(this)
         eventAdapter = EventAdapter(emptyList()) { event ->
-            EventRepository.deleteEvent(event)
-            refreshData()
+            // 【修改】这里是点击回调 (onItemClick)
+            val intent = Intent(this, AddEventActivity::class.java)
+
+            // 传递现有数据
+            intent.putExtra("EVENT_ID", event.id)
+            intent.putExtra("EVENT_SUMMARY", event.summary)
+            intent.putExtra("EVENT_DESC", event.description)
+            intent.putExtra("EVENT_TIME", event.dtStart)
+            // 传递选中日期(年月日)作为兜底
+            intent.putExtra("SELECTED_DATE", event.dtStart)
+
+            startActivity(intent)
         }
         recyclerEvents.adapter = eventAdapter
 

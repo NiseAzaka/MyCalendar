@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Update
 
 @Dao
 interface EventDao {
@@ -14,7 +15,9 @@ interface EventDao {
     // 删除数据
     @Delete
     fun deleteEvent(event: CalendarEvent)
-
+    // 更新数据
+    @Update
+    fun updateEvent(event: CalendarEvent)
     // 查询某一天的数据
     // SQL 逻辑: 查找开始时间 >= 选中日0点 AND 开始时间 < 次日0点
     @Query("SELECT * FROM events WHERE dtStart >= :start AND dtStart < :end")

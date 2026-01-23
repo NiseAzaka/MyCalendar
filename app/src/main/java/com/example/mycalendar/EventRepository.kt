@@ -19,7 +19,10 @@ object EventRepository {
     fun deleteEvent(event: CalendarEvent) {
         eventDao?.deleteEvent(event)
     }
-
+    // 更新事件
+    fun updateEvent(event: CalendarEvent) {
+        eventDao?.updateEvent(event)
+    }
     // 根据日期查询事件 (简单筛选)
     // 这里我们需要判断事件的时间戳是否属于选中的那一天
     fun getEventsForDate(selectedDateStart: Long): List<CalendarEvent> {

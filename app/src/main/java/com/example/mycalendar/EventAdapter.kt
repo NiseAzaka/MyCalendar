@@ -13,7 +13,7 @@ import java.util.Locale
 // Adapter 负责将数据绑定到视图上
 class EventAdapter(
     private var events: List<CalendarEvent>,
-    private val onDeleteClick: (CalendarEvent) -> Unit // 回调函数，处理删除点击
+    private val onItemClick: (CalendarEvent) -> Unit // 回调函数，点击事件
 ) : RecyclerView.Adapter<EventAdapter.EventViewHolder>() {
 
     // ViewHolder 只有持有视图引用的容器，避免重复 findViewById
@@ -47,10 +47,12 @@ class EventAdapter(
             holder.tvSummary.text = event.description
         }
 
-        // 长按删除 (简单实现)
-        holder.itemView.setOnLongClickListener {
-            onDeleteClick(event)
-            true
+        // 移除 setOnLongClickListener
+        holder.itemView.setOnLongClickListener(null)
+
+        //点击事件，进入编辑
+        holder.itemView.setOnClickListener {
+            onItemClick(event)
         }
     }
 
