@@ -1,6 +1,7 @@
 package com.example.mycalendar
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
@@ -10,6 +11,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.lifecycle.lifecycleScope
+import androidx.activity.result.contract.ActivityResultContracts
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import java.time.Instant
 import java.time.LocalDate
@@ -28,6 +30,28 @@ class MainActivity : AppCompatActivity() {
     private var currentMonth: YearMonth = YearMonth.now()
     // 当前选中的日期
     private var selectedDate: LocalDate = LocalDate.now()
+
+
+    // 定义一个启动器，用于接收 YearViewActivity 返回的结果
+    private val yearViewLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val data = result.data
+            if (data != null) {
+                val year = data.getIntExtra("YEAR", currentMonth.year)
+                val month = data.getIntExtra("MONTH", currentMonth.monthValue)
+
+                // 2. 根据回传的数据更新日历
+                currentMonth = YearMonth.of(year, month)
+                // 默认选中该月1号，或者保持之前的 dayOfMonth (需注意大小月溢出)
+                // 这里简单处理，重置为1号
+                selectedDate = currentMonth.atDay(1)
+
+                refreshData() // 刷新主界面
+            }
+        }
+    }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -111,23 +135,13 @@ class MainActivity : AppCompatActivity() {
         //                  点击标题快速跳转月份 (浏览12个月)
         // =============================================================
         tvMonthTitle.setOnClickListener {
-            // 弹出一个 DatePickerDialog，但在显示时只让用户选年月
-            // (注：Android 原生 DatePickerDialog 必须选日，但我们可以只用它的年月功能)
-            val dialog = DatePickerDialog(
-                this,
-                { _, year, month, _ ->
-                    // month 是 0-11
-                    currentMonth = YearMonth.of(year, month + 1)
-                    refreshData()
-                },
-                currentMonth.year,
-                currentMonth.monthValue - 1,
-                1 // 日期默认选1号
-            )
+            val intent = Intent(this, YearViewActivity::class.java)
+            // 传递当前展示的年份和月份，以便年视图做高亮回显
+            intent.putExtra("YEAR", currentMonth.year)
+            intent.putExtra("MONTH", currentMonth.monthValue)
 
-            // 设置只显示标题，让用户知道是在选月份
-            dialog.setTitle("选择跳转月份")
-            dialog.show()
+            // 使用启动器启动
+            yearViewLauncher.launch(intent)
         }
         fabAdd.setOnClickListener {
             val intent = Intent(this, AddEventActivity::class.java)
