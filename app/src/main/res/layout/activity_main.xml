@@ -33,7 +33,13 @@
             android:gravity="center"
             android:text="2026年 1月"
             android:textSize="20sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            android:background="?attr/selectableItemBackground"
+            android:padding="8dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:drawableEnd="@android:drawable/arrow_down_float"
+            android:drawablePadding="4dp" />
 
         <Button
             android:id="@+id/btnNextMonth"

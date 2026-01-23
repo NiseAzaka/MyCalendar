@@ -1,5 +1,6 @@
 package com.example.mycalendar
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
@@ -8,27 +9,27 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-
 import androidx.lifecycle.lifecycleScope
-
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-
 import kotlinx.coroutines.launch
+import android.app.DatePickerDialog
+import android.view.View
 class MainActivity : AppCompatActivity() {
 
     private lateinit var eventAdapter: EventAdapter // 下方的日程列表适配器
-    private lateinit var calendarAdapter: CalendarAdapter // 【新增】上方的日历网格适配器
+    private lateinit var calendarAdapter: CalendarAdapter // 上方的日历网格适配器
 
     // 当前展示的月份
     private var currentMonth: YearMonth = YearMonth.now()
     // 当前选中的日期
     private var selectedDate: LocalDate = LocalDate.now()
 
+    @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 1. 初始化数据库
@@ -71,13 +72,62 @@ class MainActivity : AppCompatActivity() {
         recyclerEvents.adapter = eventAdapter
 
         // 5. 按钮事件
-        btnPrev.setOnClickListener {
+
+        // =============================================================
+        //                          手势滑动支持
+        // =============================================================
+        // 定义上一月/下一月的逻辑函数，方便复用
+        fun goToPrevMonth() {
             currentMonth = currentMonth.minusMonths(1)
             refreshData()
         }
-        btnNext.setOnClickListener {
+
+        fun goToNextMonth() {
             currentMonth = currentMonth.plusMonths(1)
             refreshData()
+        }
+
+        // 绑定按钮点击
+        btnPrev.setOnClickListener { goToPrevMonth() }
+        btnNext.setOnClickListener { goToNextMonth() }
+
+        // 绑定手势监听 (支持在日历区域左右滑动)
+        recyclerCalendar.addOnItemTouchListener(
+            CalendarSwipeListener(
+                this,
+                onSwipeLeft = {
+                    // 向左滑 -> 下一月
+                    goToNextMonth()
+                },
+                onSwipeRight = {
+                    // 向右滑 -> 上一月
+                    goToPrevMonth()
+                }
+            )
+        )
+
+
+        // =============================================================
+        //                  点击标题快速跳转月份 (浏览12个月)
+        // =============================================================
+        tvMonthTitle.setOnClickListener {
+            // 弹出一个 DatePickerDialog，但在显示时只让用户选年月
+            // (注：Android 原生 DatePickerDialog 必须选日，但我们可以只用它的年月功能)
+            val dialog = DatePickerDialog(
+                this,
+                { _, year, month, _ ->
+                    // month 是 0-11
+                    currentMonth = YearMonth.of(year, month + 1)
+                    refreshData()
+                },
+                currentMonth.year,
+                currentMonth.monthValue - 1,
+                1 // 日期默认选1号
+            )
+
+            // 设置只显示标题，让用户知道是在选月份
+            dialog.setTitle("选择跳转月份")
+            dialog.show()
         }
         fabAdd.setOnClickListener {
             val intent = Intent(this, AddEventActivity::class.java)
